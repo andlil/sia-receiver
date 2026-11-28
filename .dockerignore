@@ -1,0 +1,7 @@
+.git
+.github
+data/*.sqlite*
+systemd
+docker-compose.yml
+Dockerfile
+.dockerignore

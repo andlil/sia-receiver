@@ -1,0 +1,18 @@
+[Unit]
+Description=SIA DC-09 alarm receiver
+After=network-online.target
+Wants=network-online.target
+
+[Service]
+Type=simple
+User=www-data
+Group=www-data
+WorkingDirectory=/opt/sia-receiver
+ExecStart=/usr/bin/php /opt/sia-receiver/bin/receiver.php
+Restart=always
+RestartSec=3
+# Allows binding ports below 1024 without running as root.
+AmbientCapabilities=CAP_NET_BIND_SERVICE
+
+[Install]
+WantedBy=multi-user.target

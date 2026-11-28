@@ -1,0 +1,56 @@
+# Example: SIA DC-09 alarm receiver with Docker Compose.
+#
+#   docker compose up -d
+#
+# Web interface: http://<host>:8080. It has no login: protect it with a reverse proxy
+# (see README, "Protecting the web interface"), e.g. publish it as "127.0.0.1:8080:80".
+# Point the alarm panel at <host>:12128 (TCP or UDP).
+#
+# All three services use the same image and share the SQLite database in the
+# "sia-data" volume. To build the image locally instead of pulling it, replace
+# "image:" with "build: ." in the x-sia block.
+
+x-sia: &sia
+  image: ghcr.io/andlil/sia-receiver:latest
+  restart: unless-stopped
+  environment:
+    TZ: Europe/Stockholm
+    # Port the receiver listens on inside the container. Keep it in sync with the
+    # receiver's port mapping below; it is shown read-only in the web interface.
+    SIA_LISTEN_PORT: "12128"
+  volumes:
+    - sia-data:/data
+
+services:
+  web:
+    <<: *sia
+    ports:
+      - "8080:80"
+
+  receiver:
+    <<: *sia
+    command: ["php", "bin/receiver.php"]
+    user: www-data
+    stop_signal: SIGTERM
+    ports:
+      - "12128:12128/tcp"
+      - "12128:12128/udp"
+    healthcheck:
+      test: ["CMD", "php", "bin/healthcheck.php", "receiver"]
+      interval: 30s
+      timeout: 10s
+      start_period: 20s
+
+  worker:
+    <<: *sia
+    command: ["php", "bin/worker.php"]
+    user: www-data
+    stop_signal: SIGTERM
+    healthcheck:
+      test: ["CMD", "php", "bin/healthcheck.php", "worker"]
+      interval: 30s
+      timeout: 10s
+      start_period: 20s
+
+volumes:
+  sia-data:
