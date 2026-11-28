@@ -176,6 +176,7 @@ $cases = [
     ['E018.0686', false, 18.0686], ['W0.1276', false, -0.1276], ['18.0686', false, 18.0686],
     ['N59 19.758', true, 59.3293], ['N59.19.45', true, 59.329167], ['5919.758', true, 59.3293], ['01804.116', false, 18.0686],
     ['N59°19.758\'', true, 59.3293],
+    ['59N19.7580000', true, 59.3293], ['018E04.1160000', false, 18.0686], ['33S52.1280', true, -33.8688], ['000W07.6560', false, -0.1276],
 ];
 $bad = 0;
 foreach ($cases as [$in, $isLat, $want]) {
@@ -187,7 +188,12 @@ foreach ($cases as [$in, $isLat, $want]) {
 }
 check('coordinate formats', $bad === 0);
 check('invalid coordinates rejected', Events::parseCoordinate('N95.0', true) === null && Events::parseCoordinate('E59.1', true) === null
-    && Events::parseCoordinate('abc', false) === null && Events::parseCoordinate('N59.1', false) === null);
+    && Events::parseCoordinate('abc', false) === null && Events::parseCoordinate('N59.1', false) === null
+    && Events::parseCoordinate('59N75.0', true) === null && Events::parseCoordinate('018E04.1', true) === null
+    && Events::parseCoordinate('N59 61.0', true) === null && Events::parseCoordinate('5975.0', true) === null);
+$r->handle(Sia::buildMessage('SIA-DCS', 41, '1234', 'Nri1/PA05', $key, ['X' => '018E04.1160000', 'Y' => '59N19.7580000']), '10.0.0.2', 'tcp');
+$pa = Events::get((int) Db::val("SELECT MAX(id) FROM events WHERE code = 'PA'"));
+check('Ajax-style position gives map link', (Events::position($pa)['url'] ?? '') === 'https://www.google.com/maps/search/?api=1&query=59.329300,18.068600');
 $r->handle(Sia::buildMessage('SIA-DCS', 40, '1234', 'Nri1/BA05', $key, ['X' => 'E018.0686', 'Y' => 'N59.3293']), '10.0.0.2', 'tcp');
 $e = Events::get((int) Db::val("SELECT MAX(id) FROM events WHERE code = 'BA'"));
 $pos = Events::position($e);

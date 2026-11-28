@@ -163,7 +163,8 @@ lists them with a shortcut to create a matching transmitter.
   link is also added to notifications: as a button in Pushover and ntfy, and in the text through
   the `{map_url}` placeholder, which is part of the default message. Decimal degrees
   (`N59.3293`, `-18.0686`), degrees and minutes (`N59 19.758`), degrees.minutes.seconds
-  (`N59.19.45`) and NMEA style (`5919.758`) are understood.
+  (`N59.19.45`), NMEA style (`5919.758`) and the Ajax format with the hemisphere between
+  degrees and minutes (`59N19.7580000`, `018E04.1160000`) are understood.
 
 ## Code lists and custom codes
 

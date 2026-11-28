@@ -148,6 +148,7 @@ final class Events
     /**
      * Parses a coordinate in the formats panels commonly send:
      * "N59.3293", "59.3293N", "-18.0686", "N59 19.758" (degrees + minutes),
+     * "59N19.758" (hemisphere between degrees and minutes, as Ajax sends it),
      * "N59.19.45" (degrees.minutes.seconds) and NMEA style "5919.758".
      * A hemisphere letter S or W makes the value negative.
      */
@@ -155,13 +156,20 @@ final class Events
     {
         $v = strtoupper(trim(str_replace(['°', "'", '"', ','], [' ', ' ', ' ', '.'], $v)));
         $sign = 1;
-        if (preg_match('/^([NSEW])\s*(.+)$/', $v, $m) || preg_match('/^(.+?)\s*([NSEW])$/', $v, $m2)) {
-            [$hemi, $num] = isset($m[1]) && $m !== [] ? [$m[1], $m[2]] : [$m2[2], $m2[1]];
+        $hemi = null;
+        if (preg_match('/^(\d{1,3})\s*([NSEW])\s*(\d{1,2}(?:\.\d+)?)$/', $v, $m)) {
+            // Hemisphere between degrees and minutes, as Ajax sends it: "56N02.9380380", "012E41.2597200".
+            [$hemi, $v] = [$m[2], $m[1] . ' ' . $m[3]];
+        } elseif (preg_match('/^([NSEW])\s*(.+)$/', $v, $m)) {
+            [$hemi, $v] = [$m[1], trim($m[2])];
+        } elseif (preg_match('/^(.+?)\s*([NSEW])$/', $v, $m)) {
+            [$hemi, $v] = [$m[2], trim($m[1])];
+        }
+        if ($hemi !== null) {
             if (($isLat && !in_array($hemi, ['N', 'S'], true)) || (!$isLat && !in_array($hemi, ['E', 'W'], true))) {
                 return null;
             }
             $sign = in_array($hemi, ['S', 'W'], true) ? -1 : 1;
-            $v = trim($num);
         }
         if (str_starts_with($v, '-')) {
             $sign = -$sign;
@@ -171,12 +179,21 @@ final class Events
         }
         $max = $isLat ? 90.0 : 180.0;
         if (preg_match('/^(\d{1,3})\s+(\d+(?:\.\d+)?)(?:\s+(\d+(?:\.\d+)?))?$/', $v, $m)) {
+            if ((float) $m[2] >= 60 || (float) ($m[3] ?? 0) >= 60) {
+                return null;
+            }
             $deg = (float) $m[1] + (float) $m[2] / 60 + (float) ($m[3] ?? 0) / 3600;    // D M[.m] [S]
         } elseif (preg_match('/^(\d{1,3})\.(\d{1,2})\.(\d{1,2}(?:\.\d+)?)$/', $v, $m)) {
+            if ((float) $m[2] >= 60 || (float) $m[3] >= 60) {
+                return null;
+            }
             $deg = (float) $m[1] + (float) $m[2] / 60 + (float) $m[3] / 3600;          // D.M.S
         } elseif (preg_match('/^\d+(?:\.\d+)?$/', $v)) {
             $deg = (float) $v;
             if ($deg > $max && preg_match('/^(\d{1,3})(\d{2}(?:\.\d+)?)$/', $v, $m)) {
+                if ((float) $m[2] >= 60) {
+                    return null;
+                }
                 $deg = (float) $m[1] + (float) $m[2] / 60;                              // NMEA DDMM.mmm
             }
         } else {
